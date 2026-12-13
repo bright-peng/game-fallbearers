@@ -1,0 +1,14 @@
+{
+  "name": "抬棺人 Fallbearers",
+  "short_name": "抬棺人",
+  "description": "双人合作抬棺物理游戏：稳住棺材，别让尸体掉出来。",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0a0a0d",
+  "theme_color": "#0a0a0d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

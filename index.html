@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0d">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>抬棺人 · Fallbearers-like</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden">
+    <div id="hud-top">
+      <button id="btn-pause" class="icon-btn" title="暂停">Ⅱ</button>
+      <div id="hud-level">
+        <div id="hud-level-name">第 1 关</div>
+        <div id="hud-progress"><div id="hud-progress-fill"></div><div id="hud-progress-coffin">⚰</div></div>
+      </div>
+      <div id="hud-right">
+        <div id="hud-timer">0:00</div>
+        <div id="hud-integrity" title="尸体完整度">
+          <span class="lbl">完整度</span>
+          <div class="bar"><div id="hud-integrity-fill"></div></div>
+          <span id="hud-integrity-num">100%</span>
+        </div>
+      </div>
+    </div>
+    <div id="hud-alert"></div>
+    <div id="hud-hint"></div>
+  </div>
+
+  <!-- ============ 触屏控制 ============ -->
+  <div id="touch" class="hidden">
+    <div class="touch-side left">
+      <div class="tbtn" id="tb-p1-l" data-k="p1l">◀</div>
+      <div class="tbtn" id="tb-p1-r" data-k="p1r">▶</div>
+      <div class="tbtn jump" id="tb-p1-j" data-k="p1j">跳</div>
+      <div class="tbtn brace" id="tb-p1-b" data-k="p1b">蹲</div>
+    </div>
+    <div class="touch-side right">
+      <div class="tbtn brace" id="tb-p2-b" data-k="p2b">蹲</div>
+      <div class="tbtn jump" id="tb-p2-j" data-k="p2j">跳</div>
+      <div class="tbtn" id="tb-p2-l" data-k="p2l">◀</div>
+      <div class="tbtn" id="tb-p2-r" data-k="p2r">▶</div>
+    </div>
+  </div>
+
+  <!-- ============ 标题菜单 ============ -->
+  <div id="menu-title" class="overlay">
+    <div class="panel">
+      <div id="title-art">⚰︎</div>
+      <h1>抬棺人</h1>
+      <h2>FETCH THE DEPARTED</h2>
+      <p class="tagline">两位不专业的抬棺人 · 一具极不安分的尸体 · 二十段凶多吉少的路</p>
+      <div class="menu-btns">
+        <button id="btn-start" class="big">开始抬棺</button>
+        <button id="btn-levels">选择关卡</button>
+        <button id="btn-help">操作说明</button>
+        <button id="btn-mode">双人模式：本地双人</button>
+      </div>
+      <p class="foot">单人模式由 AI 队友协助 · 支持键盘 / 触屏双人同屏</p>
+    </div>
+  </div>
+
+  <!-- ============ 关卡选择 ============ -->
+  <div id="menu-levels" class="overlay hidden">
+    <div class="panel wide">
+      <h1>选择关卡</h1>
+      <div id="level-grid"></div>
+      <button id="btn-levels-back" class="big">返 回</button>
+    </div>
+  </div>
+
+  <!-- ============ 操作说明 ============ -->
+  <div id="menu-help" class="overlay hidden">
+    <div class="panel">
+      <h1>操作说明</h1>
+      <div class="help-cols">
+        <div>
+          <h3>键盘 · 玩家1（后棺 / 左）</h3>
+          <p><b>A / D</b> 左右移动　<b>W</b> 跳　<b>S</b> 蹲 / 稳重心</p>
+          <h3>键盘 · 玩家2（前棺 / 右）</h3>
+          <p><b>← / →</b> 移动　<b>↑</b> 跳　<b>↓</b> 蹲 / 稳重心</p>
+          <h3>通用</h3>
+          <p><b>Esc / P</b> 暂停　<b>R</b> 重开本关</p>
+        </div>
+        <div>
+          <h3>触屏（iPhone）</h3>
+          <p>左半屏按钮 = 玩家1，右半屏按钮 = 玩家2。横屏游玩。</p>
+          <h3>要点</h3>
+          <p>· <b>蹲(S/↓)</b> 可压低那端把棺材端平、缓冲落地、抗阵风<br>
+             · 两人 <b>0.28 秒内</b>前后起跳触发「合力跳」，可跨宽断崖<br>
+             · 尸体掉出后走近并按住<b>「蹲」</b>抬回棺材（注意别站在余烬上）<br>
+             · 步调不一致互相拉扯会掉平衡踉跄；踩空跌落会回到检查点<br>
+             · 完整度归零 = 尸体四分五裂，关卡失败</p>
+        </div>
+      </div>
+      <button id="btn-help-back" class="big">返 回</button>
+    </div>
+  </div>
+
+  <!-- ============ 暂停 ============ -->
+  <div id="overlay-pause" class="overlay hidden">
+    <div class="panel">
+      <h1>暂停</h1>
+      <div class="menu-btns">
+        <button id="btn-resume" class="big">继 续</button>
+        <button id="btn-retry-p">重开本关</button>
+        <button id="btn-quit">返回主菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 结算 ============ -->
+  <div id="overlay-result" class="overlay hidden">
+    <div class="panel">
+      <h1 id="result-title">下葬完成</h1>
+      <div id="result-stars">★★★</div>
+      <div id="result-stats"></div>
+      <div class="menu-btns">
+        <button id="btn-next" class="big">下一关</button>
+        <button id="btn-retry-r">重玩本关</button>
+        <button id="btn-quit2">返回主菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/render.js"></script>
+<script src="js/input.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
