@@ -48,6 +48,7 @@ const GAME = (() => {
   }
 
   function startLevel(idx) {
+    INPUT.reset();
     loadLevel(idx);
     state = "playing";
     show("hud", true); show("menu-title", false); show("menu-levels", false);
@@ -83,12 +84,14 @@ const GAME = (() => {
     LEVELS.forEach((lv, i) => {
       const unlocked = lv.id <= save.unlocked;
       const stars = save.stars[lv.id] || 0;
-      const div = document.createElement("div");
+      const div = document.createElement("button");
+      div.type = "button"; div.disabled = !unlocked;
       div.className = "lv" + (unlocked ? "" : " locked");
-      div.innerHTML = `<div class="no">LEVEL ${String(lv.id).padStart(2, "0")}</div>
-        <div class="nm">${lv.name}</div>
-        <div class="th">${lv.en}</div>
-        <div class="st">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div>`;
+      div.setAttribute("aria-label", `第 ${lv.id} 关 · ${lv.name} · ${unlocked ? stars + " 星" : "尚未解锁"}`);
+      div.innerHTML = `<span class="no">LEVEL ${String(lv.id).padStart(2, "0")}</span>
+        <span class="nm">${lv.name}</span>
+        <span class="th">${lv.en}</span>
+        <span class="st">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</span>`;
       if (unlocked) div.addEventListener("click", () => { AUDIO.ensure(); AUDIO.sfx.ui(); startLevel(i); });
       grid.appendChild(div);
     });
@@ -272,8 +275,8 @@ const GAME = (() => {
       startLevel(idx);
     }
   }
-  function pause() { state = "paused"; show("overlay-pause", true); show("touch", false); AUDIO.sfx.ui(); }
-  function resume() { state = "playing"; show("overlay-pause", false); if (isTouch()) show("touch", true); AUDIO.resume(); AUDIO.sfx.ui(); }
+  function pause() { INPUT.reset(); state = "paused"; show("overlay-pause", true); show("touch", false); AUDIO.sfx.ui(); }
+  function resume() { INPUT.reset(); state = "playing"; show("overlay-pause", false); if (isTouch()) show("touch", true); AUDIO.resume(); AUDIO.sfx.ui(); }
   function toMenu() {
     state = "menu"; AUDIO.stopAmbient();
     show("overlay-pause", false); show("overlay-result", false); show("hud", false); show("touch", false);
@@ -289,12 +292,16 @@ const GAME = (() => {
     window.addEventListener("resize", resize);
     window.addEventListener("orientationchange", () => setTimeout(resize, 300));
 
+    // 保留菜单按钮原生空格激活，不交给窗口级游戏快捷键。
+    document.addEventListener("keydown", e => {
+      if (state !== "playing" && e.code === "Space" && e.target.closest?.("button")) e.stopPropagation();
+    });
     // 菜单绑定
     $("btn-start").addEventListener("click", () => { AUDIO.ensure(); AUDIO.sfx.ui(); startLevel(Math.min(save.unlocked, 20) - 1); });
-    $("btn-levels").addEventListener("click", () => { AUDIO.ensure(); AUDIO.sfx.ui(); buildLevelGrid(); show("menu-title", false); show("menu-levels", true); });
+    $("btn-levels").addEventListener("click", () => { AUDIO.ensure(); AUDIO.sfx.ui(); buildLevelGrid(); show("menu-title", false); show("menu-levels", true); $("level-grid").querySelector("button:not(:disabled)")?.focus(); });
     $("btn-help").addEventListener("click", () => { AUDIO.sfx.ui(); show("menu-title", false); show("menu-help", true); });
     $("btn-help-back").addEventListener("click", () => { AUDIO.sfx.ui(); show("menu-help", false); show("menu-title", true); });
-    $("btn-levels-back").addEventListener("click", () => { AUDIO.sfx.ui(); show("menu-levels", false); show("menu-title", true); });
+    $("btn-levels-back").addEventListener("click", () => { AUDIO.sfx.ui(); show("menu-levels", false); show("menu-title", true); $("btn-levels").focus(); });
     $("btn-pause").addEventListener("click", pause);
     $("btn-resume").addEventListener("click", resume);
     $("btn-retry-p").addEventListener("click", () => startLevel(LEVELS.indexOf(level)));
