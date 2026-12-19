@@ -151,9 +151,14 @@ const GAME = (() => {
     $("result-stars").innerHTML =
       `<span class="${stars >= 1 ? "on" : ""}">★</span><span class="${stars >= 2 ? "on" : ""}">★</span><span class="${stars >= 3 ? "on" : ""}">★</span>`;
     const respText = world.respawns > 0 ? ` · 坠崖重来 <b>${world.respawns} 次</b>` : "";
+    const causes = {pit:"坠崖，靠近沟沿再跳", scrape:"抢救摩擦，挂沿时按蹲加快", burn:"余烬，尽快穿过热地", fall:"遗体着地，落地前稳棺", bump:"棺内碰撞，减少急停", slam:"棺材撞地，下坡放慢", eject:"颠出，注意两端高差", shatter:"撞碎，避免重摔"};
+    const main = Object.keys(world.losses).sort((a,b)=>world.losses[b]-world.losses[a])[0];
+    const limit = stars === 1 ? 40 : 10;
+    const loss = world.damage < limit + 0.05 ? "略高于 " + limit : world.damage.toFixed(1);
     $("result-stats").innerHTML =
       `用时 <b>${U.fmtTime(world.time)}</b> · 尸体完整度 <b>${Math.round(100 - world.damage)}%</b>${respText}<br>` +
-      (stars === 3 ? "完美送达，尸尽其用。" : stars === 2 ? "磕磕绊绊，总算交货了。" : "勉强送到……老板不会满意的。");
+      (stars === 3 ? "完美送达，尸尽其用。" : `损耗 ${loss} · ${stars+1} 星需 ≤${limit}`) +
+      (main && causes[main] ? "<br>主要损耗来自" + causes[main] : "");
     $("btn-next").style.display = lvId < 20 ? "" : "none";
     show("overlay-result", true); show("touch", false);
   }
@@ -184,8 +189,7 @@ const GAME = (() => {
     // 危险提示
     const alertEl = $("hud-alert");
     let alertText = "";
-    if (w.corpse.state === "hang") alertText = "⚠ 尸体挂在棺沿上 — 靠近捞它！";
-    else if (w.corpse.state === "free") alertText = "⚠ 尸体掉出来了！走过去按「蹲」抬回！";
+    if (w.corpse.state === "hang" || w.corpse.state === "free") alertText = PHYS.rescueHint(w, mode === "solo");
     else if (w.gustWarn > 0) alertText = "⚠ 狂风将至！按住「蹲」撑稳！";
     else if (w.hf.surfaceAt(w.coffin.x) === "ember") alertText = "🔥 脚下余烬灼热！别停留！";
     else if (Math.abs(w.coffin.a) > 0.45) alertText = "⚠ 棺材快翻了！高侧按「蹲」端平！";

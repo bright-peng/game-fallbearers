@@ -660,9 +660,12 @@ const RENDER = (() => {
       ctx.beginPath(); ctx.arc(mx, my + 0.26, 0.12, -Math.PI / 2, -Math.PI / 2 + prog * U.TAU); ctx.stroke();
     }
     // 等待合力跳双箭头
-    if (c.wantSync) {
+    const wide = world.hf.gapAhead(world.carriers[1].x, 1, 1.6)?.w > AI.SINGLE_GAP;
+    const together = world.time - world.superJumpT < 0.35;
+    if (c.wantSync || together || (wide && world.corpse.state === "inside")) {
       const jumpBob = Math.abs(Math.sin(time * 9)) * 0.07;
-      ctx.strokeStyle = "#e8b04a"; ctx.lineWidth = 0.035;
+      ctx.strokeStyle = together ? "#a9efbc" : world.time - c.lastJump < PHYS.C.syncWin || c.wantSync ? "#ffcf62" : "#e7dfd2";
+      ctx.lineWidth = 0.035;
       for (let k = 0; k < 2; k++) {
         const ay = my + 0.14 + k * 0.10 + jumpBob;
         ctx.beginPath(); ctx.moveTo(mx - 0.09, ay - 0.06); ctx.lineTo(mx, ay); ctx.lineTo(mx + 0.09, ay - 0.06); ctx.stroke();
@@ -850,7 +853,10 @@ const RENDER = (() => {
       ctx.beginPath(); ctx.roundRect(-0.46, -0.14, 0.92, 0.26, 0.06); ctx.fill();
       ctx.strokeStyle = "#e8b04a"; ctx.lineWidth = 0.025; ctx.stroke();
       ctx.fillStyle = "#e8b04a"; ctx.font = "bold 0.16px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(cp.state === "hang" ? "↓ 靠近捞回" : "↓ 按蹲抬回", 0, 0);
+      if (cp.state === "hang") {
+        ctx.fillText(Math.abs(world.coffin.va) > 3 ? (world.coffin.va > 0 ? "↶ 稳棺" : "↷ 稳棺") : "↓ 挂沿", 0, 0);
+        ctx.fillRect(-0.42, 0.08, 0.84 * Math.max(0, 1 - cp.hangT / cp.hangSlip), 0.025);
+      } else ctx.fillText("↓ 遗体", 0, 0);
       ctx.restore();
     }
   }

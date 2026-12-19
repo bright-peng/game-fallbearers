@@ -33,7 +33,8 @@ const AI = (() => {
     /* ---- 1. 尸体回收 ---- */
     if (cp.state === "hang" || cp.state === "free") {
       const dMe = Math.abs(cp.x - me.x), dOt = Math.abs(cp.x - other.x);
-      const iAmRescuer = dMe < dOt - 0.01 || (Math.abs(dMe - dOt) <= 0.01 && idx === 1);
+      const lead = PHYS.rescueLead(w);
+      const iAmRescuer = lead ? lead === me : dMe < dOt || (dMe === dOt && idx === 0);
       rescuing = true;
       if (iAmRescuer) {
         const dx = cp.x - me.x;
@@ -99,7 +100,7 @@ const AI = (() => {
             me.wantSync = true; dir = 0;
             if (st.nagCd <= 0) {
               st.nagCd = 4;
-              PHYS.emit(w, "alert", { text: "沟太宽！两人先后 0.25s 内起跳 = 合力跳" });
+              PHYS.emit(w, "alert", { text: "沟太宽！起跳间隔小于 0.28 秒可合力跳" });
             }
           }
         }

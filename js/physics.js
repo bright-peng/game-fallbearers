@@ -83,7 +83,7 @@ const PHYS = (() => {
         lieA: 0,
       },
       fragments: [], particles: [], decals: [],
-      wind: 0, damage: 0, events: [], shake: 0,
+      wind: 0, damage: 0, losses: {}, events: [], shake: 0,
       finishX: hf.len - 8,
       checkpoints: [], superJumpT: -9,
       respawns: 0, pendingRespawn: null,
@@ -127,6 +127,7 @@ const PHYS = (() => {
       car.vx = 0; car.vy = 0; car.grounded = true;
       car.stagger = 0; car.slip = 0; car.slipHold = 0; car.balance = 1;
       car.crouch = 0; car.hold = null; car.regrip = 0; car.pickT = 0; car.lifting = false;
+      car.lastJump = -9;
       car.wantSync = false; car.coyote = 0; car.jumpBuf = 0; car.gripStress = 0; car.boosted = false;
     }
     if (w.bridgeStates) for (const b of w.bridgeStates) { b.sag = 0; b.vsag = 0; }
@@ -165,6 +166,7 @@ const PHYS = (() => {
   function placeCorpseInside(w, lx) {
     const cp = w.corpse, c = w.coffin;
     cp.state = "inside";
+    for (const car of w.carriers) car.grabTimer = 0;
     cp.fromCoffin = false; // 重新抬回棺内, 清除"棺材甩出"标记
     cp.ejectGrace = 0;
     cp.spill = 0;
@@ -201,6 +203,7 @@ const PHYS = (() => {
   function addShake(w, amt) { w.shake = Math.min(1.2, w.shake + amt); }
   function addDamage(w, amt, reason) {
     if (w.over) return;
+    w.losses[reason] = (w.losses[reason] || 0) + Math.min(amt, 100 - w.damage);
     w.damage = Math.min(100, w.damage + amt);
     emit(w, "damage", { amt, reason });
     if (w.damage >= 100 && !w.over) {
@@ -338,7 +341,12 @@ const PHYS = (() => {
       }
       c.boosted = synced;
       emit(w, synced ? "superjump" : "jump", {});
-      if (synced) addShake(w, 0.08);
+      if (synced) {
+        w.superJumpT = w.time;
+        addShake(w, 0.08);
+      } else if (w.time - other.lastJump < 0.6 && w.hf.gapAhead(Math.max(c.x, other.x), 1, 1.6)?.w > 1.25) {
+        hint(w, "jumpTiming", (other.side > 0 ? "前方" : "后方") + "早了半拍，靠近沟沿一起跳", 5);
+      }
     }
 
     // --- 积分(带墙阻挡) ---
@@ -613,6 +621,30 @@ const PHYS = (() => {
   }
 
   /* ---------- 尸体更新 ---------- */
+  function rescueLead(w) {
+    const cp = w.corpse;
+    let nearest = null;
+    for (const car of w.carriers) {
+      if (cp.state === "hang" && (!car.grounded || Math.abs(car.vx) >= 1.2 || Math.abs(car.x - cp.x) >= 1.15)) continue;
+      if (cp.state === "hang" ? car.grabTimer > 0 : car.lifting) return car;
+      if (!nearest || Math.abs(car.x - cp.x) < Math.abs(nearest.x - cp.x)) nearest = car;
+    }
+    return nearest;
+  }
+
+  function rescueHint(w, solo) {
+    const cp = w.corpse, lead = rescueLead(w);
+    const name = lead === w.carriers[0] ? "P1" : solo ? "AI" : "P2";
+    if (cp.state === "hang") {
+      if (!lead) return "靠近挂沿处，落地停稳";
+      return name + (lead.bracing ? " 保持蹲姿" : " 按蹲加快") + " · 另一人稳棺";
+    }
+    if (Math.abs(cp.vy) >= 0.5 || Math.abs(cp.vx) >= 0.8) return "等遗体停稳";
+    if (Math.abs(lead.x - cp.x) >= 0.95 || !lead.grounded) return name + " 靠近遗体并站稳";
+    if (Math.abs(w.coffin.x - cp.x) >= 2.2) return "另一人把棺材移近遗体";
+    return name + " 按住蹲抬回 · 另一人稳棺";
+  }
+
   function updateCorpse(w, dt) {
     const cp = w.corpse, c = w.coffin, hf = w.hf;
 
@@ -748,10 +780,8 @@ const PHYS = (() => {
       cp.vy = cp.hangOmega * Math.sin(cp.hangPhi) * len;
 
       // 救援: 抬棺人靠近、站稳 → 捞回(按住蹲 0.35s / +3%; 没蹲但站稳 0.75s / +5%)
-      let rescuer = null;
-      for (const car of w.carriers) {
-        if (Math.abs(car.x - cp.x) < 1.15 && Math.abs(car.vx) < 1.2 && car.grounded) rescuer = car;
-      }
+      const rescuer = rescueLead(w);
+      for (const car of w.carriers) if (car !== rescuer) car.grabTimer = 0;
       if (rescuer) {
         rescuer.grabTimer += dt;
         const need = rescuer.bracing ? 0.35 : 0.75;
@@ -764,10 +794,11 @@ const PHYS = (() => {
           rescuer.grabTimer = 0;
           return;
         }
-      } else for (const car of w.carriers) car.grabTimer = 0;
+      }
 
       // 松手掉落
       if (cp.hangT > cp.hangSlip || Math.abs(c.va) > 4.5) {
+        for (const car of w.carriers) car.grabTimer = 0;
         cp.state = "free";
         cp.ejectGrace = 0.8; // 松手保护期(同上)
         cp.fromCoffin = true; // 松手掉落同样视为"棺材造成的坠落"
@@ -1056,7 +1087,7 @@ const PHYS = (() => {
   }
 
   return {
-    create, step, shatter, emit, respawn, groundY,
+    create, step, shatter, emit, respawn, groundY, rescueLead, rescueHint,
     placeCorpseInside, coffinToWorld, worldToCoffinLocal,
     K, C, B, G, halfIntX, floorLocalY, rimLocalY,
   };
